@@ -1,4 +1,4 @@
-"""Entrypoint for {{ cli_bin }}."""
+"""Entrypoint for {{ cli_bin | doc }}."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ from .commands import register
 
 
 def _profiles_dir() -> Path:
-    return Path.home() / ".ducktap" / "{{ spec.name }}" / "profiles"
+    return Path.home() / ".ducktap" / {{ (spec.name) | tojson }} / "profiles"
 
 
 def _load_profile(name: str) -> dict:
@@ -25,16 +25,17 @@ def _load_profile(name: str) -> dict:
         return {}
 
 
-@click.group(
-    name="{{ cli_bin }}",
-    help="""{{ spec.display_name or spec.name }} — agent-native CLI.
+{% set help_text %}{{ spec.display_name or spec.name }} — agent-native CLI.
 
 {{ spec.description }}
 
 Auth env vars (set before running):
 {% for s in spec.auth_schemes %}  - {{ s.env_var }}  ({{ s.type }}{% if s.description %} — {{ s.description }}{% endif %})
 {% endfor %}
-""",
+{% endset %}
+@click.group(
+    name={{ (cli_bin) | tojson }},
+    help={{ help_text | tojson }},
 )
 @click.option("--agent", is_flag=True, default=False,
               help="Agent mode: turns on --json, --compact, --no-color and "
@@ -75,7 +76,7 @@ Auth env vars (set before running):
 @click.option("--profile", "profile_name", type=str, default=None,
               help="Load saved flag defaults from "
                    "~/.ducktap/{{ spec.name }}/profiles/<name>.json.")
-@click.version_option(version=__import__("{{ pkg_name }}").__version__)
+@click.version_option(version=__import__({{ (pkg_name) | tojson }}).__version__)
 @click.pass_context
 def cli(ctx: click.Context, agent: bool, output_format: str | None,
         json_output: bool, no_color: bool, cache: bool, cache_ttl: int | None,

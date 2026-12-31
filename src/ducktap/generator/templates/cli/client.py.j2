@@ -1,4 +1,4 @@
-"""HTTP client for {{ spec.display_name or spec.name }}.
+"""HTTP client for {{ (spec.display_name or spec.name) | doc }}.
 
 DuckTap-generated. Reads credentials from env vars; emits JSON; retries on
 transient errors; mirrors responses into local SQLite for compound queries.
@@ -14,7 +14,7 @@ import httpx
 
 from .mirror import Mirror
 
-BASE_URL = os.environ.get("{{ spec.name|upper|replace('-', '_') }}_BASE_URL", "{{ spec.base_url }}")
+BASE_URL = os.environ.get("{{ spec.name|upper|replace('-', '_') }}_BASE_URL", {{ (spec.base_url) | tojson }})
 DEFAULT_TIMEOUT = float(os.environ.get("{{ spec.name|upper|replace('-', '_') }}_TIMEOUT", "30"))
 MAX_REDIRECTS = 10
 
@@ -60,15 +60,15 @@ class Client:
         {% for s in spec.auth_schemes %}
         # {{ s.name }} ({{ s.type }})
         {% if s.type == "apiKey" and s.location == "header" %}
-        v = os.environ.get("{{ s.env_var }}")
+        v = os.environ.get({{ (s.env_var) | tojson }})
         if v:
-            h["{{ s.parameter_name }}"] = v
+            h[{{ (s.parameter_name) | tojson }}] = v
         {% elif s.type == "http" %}
-        v = os.environ.get("{{ s.env_var }}")
+        v = os.environ.get({{ (s.env_var) | tojson }})
         if v:
-            h["Authorization"] = "{{ s.scheme|title }} " + v
+            h["Authorization"] = {{ (s.scheme|title ~ " ") | tojson }} + v
         {% elif s.type in ("oauth2", "openIdConnect") %}
-        v = os.environ.get("{{ s.env_var }}")
+        v = os.environ.get({{ (s.env_var) | tojson }})
         if v:
             h["Authorization"] = "Bearer " + v
         {% endif %}
@@ -116,7 +116,7 @@ class Client:
                 "or pass base_url= when constructing Client."
             ))
         url = self.base_url + path
-        hdrs = {"Accept": "application/json", "User-Agent": "{{ spec.name }}-dt-cli"}
+        hdrs = {"Accept": "application/json", "User-Agent": {{ (spec.name ~ "-dt-cli") | tojson }}}
         hdrs.update(self._auth_headers())
         if headers:
             hdrs.update({k: str(v) for k, v in headers.items() if v is not None})

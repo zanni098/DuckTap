@@ -239,3 +239,30 @@ def test_cli_params_helper_keeps_wire_names():
     assert [c["flag"] for c in resolved] == ["--id", "--body-id"]
     assert [c["dest"] for c in resolved] == ["id", "body_id"]
     assert [c["param"].name for c in resolved] == ["id", "id"]
+
+
+NASTY = 'Evil """ \\ " \' <b> API'
+
+
+def test_spec_strings_with_quotes_and_backslashes_still_parse(tmp_path: Path):
+    spec_file = tmp_path / "nasty.yaml"
+    spec_file.write_text(
+        'openapi: 3.0.0\n'
+        'info:\n'
+        f'  title: {json.dumps(NASTY)}\n'
+        f'  description: {json.dumps(NASTY)}\n'
+        '  version: "1.0.0"\n'
+        'servers: [{url: "https://x.test/a\\"b"}]\n'
+        'paths:\n'
+        '  /w:\n'
+        '    get:\n'
+        '      operationId: getW\n'
+        f'      summary: {json.dumps(NASTY)}\n',
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    press(str(spec_file), str(out), name="nasty", targets=["python-cli", "mcp-server"])
+    files = list(out.rglob("*.py"))
+    assert files
+    for f in files:
+        ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
