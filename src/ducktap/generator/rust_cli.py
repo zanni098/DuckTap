@@ -88,7 +88,7 @@ class RustCLIGenerator:
 
     def generate(self, spec: APISpec, out_dir: str, **opts: Any) -> list[str]:
         env = _env()
-        env.filters["flag"] = flag_name
+        env.filters["flag"] = lambda name: flag_name(name).lstrip("-")
         env.filters["cmd"] = cli_command_name
         env.filters["rusttype"] = _rust_type
         env.filters["rustident"] = _rustident
