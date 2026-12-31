@@ -70,3 +70,45 @@ def test_publish_dry_run_no_side_effects() -> None:
             dry_run=True, github=False, pypi=False, run=_fake_run,
         )
         assert result.success
+
+
+def test_publish_dry_run_runs_nothing_and_records_plan(monkeypatch) -> None:
+    monkeypatch.setattr("ducktap.publish._which", lambda tool: True)
+    calls: list[list[str]] = []
+
+    def spy(cmd: list[str], cwd: str | None = None) -> tuple[int, str, str]:
+        calls.append(cmd)
+        return 0, "", ""
+
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td) / "test-dt-cli").mkdir()
+        result = publish("test", out_dir=td, skip_shipcheck=True, dry_run=True, run=spy)
+    assert result.success
+    assert calls == []
+    names = [s.name for s in result.steps]
+    assert {"git_init", "git_commit", "gh_repo_create", "python_build", "twine_upload"} <= set(names)
+
+
+def test_publish_expands_dist_glob() -> None:
+    import ducktap.publish as pub
+
+    seen: list[list[str]] = []
+
+    def spy(cmd: list[str], cwd: str | None = None) -> tuple[int, str, str]:
+        seen.append(cmd)
+        return 0, "", ""
+
+    with tempfile.TemporaryDirectory() as td:
+        dist = Path(td) / "test-dt-cli" / "dist"
+        dist.mkdir(parents=True)
+        (dist / "a.whl").write_text("")
+        (dist / "a.tar.gz").write_text("")
+        orig = pub._which
+        pub._which = lambda tool: True
+        try:
+            result = publish("test", out_dir=td, skip_shipcheck=True, github=False, run=spy)
+        finally:
+            pub._which = orig
+    assert result.success
+    upload = next(c for c in seen if c[:2] == ["twine", "upload"])
+    assert "dist/*" not in upload and len(upload) == 4
