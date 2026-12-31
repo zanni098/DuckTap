@@ -1,4 +1,4 @@
-"""MCP server exposing {{ spec.display_name or spec.name }} as MCP tools.
+"""MCP server exposing {{ (spec.display_name or spec.name) | doc }} as MCP tools.
 
 Uses the official `mcp` Python SDK over stdio. Each tool routes to the same
 HTTP client used by the companion CLI ({{ cli_bin }}).
@@ -22,7 +22,7 @@ from {{ cli_pkg }}.mirror import Mirror
 _TOOL_DEFS = [
     {% for t in tools %}
     {
-        "name": "{{ t.name }}",
+        "name": {{ (t.name) | tojson }},
         "description": {{ t.description | tojson }},
         "input_schema_json": {{ (t.input_schema | tojson) | tojson }},
     },
@@ -53,32 +53,32 @@ def _client_singleton() -> Client:
 def _dispatch(tool: str, args: dict[str, Any]) -> Any:
     {% for t in tools %}
     {% set op = t.op %}
-    if tool == "{{ t.name }}":
-        path = "{{ op.path }}"
+    if tool == {{ (t.name) | tojson }}:
+        path = {{ (op.path) | tojson }}
         {% for p in op.params if p.location == "path" %}
-        path = path.replace("{{ '{' + p.name + '}' }}", str(args.get("{{ p.name }}")))
+        path = path.replace({{ ('{' + p.name + '}') | tojson }}, str(args.get({{ (p.name) | tojson }})))
         {% endfor %}
-        query = { {% for p in op.params if p.location == "query" %}"{{ p.name }}": args.get("{{ p.name }}"),{% endfor %} }
+        query = { {% for p in op.params if p.location == "query" %}{{ (p.name) | tojson }}: args.get({{ (p.name) | tojson }}),{% endfor %} }
         query = {k: v for k, v in query.items() if v is not None}
-        headers = { {% for p in op.params if p.location == "header" %}"{{ p.name }}": args.get("{{ p.name }}"),{% endfor %} }
+        headers = { {% for p in op.params if p.location == "header" %}{{ (p.name) | tojson }}: args.get({{ (p.name) | tojson }}),{% endfor %} }
         headers = {k: v for k, v in headers.items() if v is not None}
         body: Any = None
         {% set bps = op.params | selectattr("location", "equalto", "body") | list %}
         {% if bps %}
-        body = { {% for p in bps %}"{{ p.name }}": args.get("{{ p.name }}"),{% endfor %} }
+        body = { {% for p in bps %}{{ (p.name) | tojson }}: args.get({{ (p.name) | tojson }}),{% endfor %} }
         body = {k: v for k, v in body.items() if v is not None} or None
         {% endif %}
         return _client_singleton().request(
-            "{{ op.method }}", path,
+            {{ (op.method) | tojson }}, path,
             query=query, headers=headers, json_body=body,
-            use_cache=("{{ op.method }}" == "GET"),
+            use_cache=({{ (op.method) | tojson }} == "GET"),
         )
     {% endfor %}
     raise ValueError(f"unknown tool: {tool}")
 
 
 def build_server() -> Server:
-    app: Server = Server("{{ bin_name }}")
+    app: Server = Server({{ (bin_name) | tojson }})
 
     @app.list_tools()
     async def _list() -> list[Tool]:

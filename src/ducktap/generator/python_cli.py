@@ -176,6 +176,7 @@ class PythonCLIGenerator:
         env = _env()
         env.filters["flag"] = flag_name
         env.filters["cmd"] = cli_command_name
+        env.filters["doc"] = lambda v: str(v).replace("\\", "\\\\").replace('"', '\\"')
         env.filters["pytype"] = _python_type
         env.filters["clicktype"] = _click_type
         env.filters["pyident"] = safe_identifier

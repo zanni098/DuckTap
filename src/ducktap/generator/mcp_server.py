@@ -83,6 +83,7 @@ class MCPServerGenerator:
         )
         env.filters["flag"] = flag_name
         env.filters["cmd"] = cli_command_name
+        env.filters["doc"] = lambda v: str(v).replace("\\", "\\\\").replace('"', '\\"')
         env.filters["pyident"] = safe_identifier
 
         pkg_name = (spec.name + "_dt_mcp").replace("-", "_")
