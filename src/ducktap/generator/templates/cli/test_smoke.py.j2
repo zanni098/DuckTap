@@ -1,3 +1,8 @@
+{% set commands_by_group = {} %}
+{% for op in operations %}
+    {% set group = (op.tags[0] if op.tags else "general") | cmd %}
+    {% set _ = commands_by_group.setdefault(group, []).append(op.operation_id | cmd) %}
+{% endfor %}
 """Smoke test: the generated CLI imports and `--help` works."""
 from click.testing import CliRunner
 
@@ -13,7 +18,20 @@ def test_help() -> None:
 
 def test_subcommands_registered() -> None:
     runner = CliRunner()
-    result = runner.invoke(cli, ["--help"])
-    {% for op in operations[:5] %}
-    assert "{{ op.operation_id | cmd }}" in result.output
+    root = runner.invoke(cli, ["--help"])
+    assert root.exit_code == 0, root.output
+    root_words = root.output.split()
+    {% for group, commands in commands_by_group.items() %}
+
+    {% if group == "general" %}
+    words = root_words
+    {% else %}
+    assert {{ group | tojson }} in root_words
+    result = runner.invoke(cli, [{{ group | tojson }}, "--help"])
+    assert result.exit_code == 0, result.output
+    words = result.output.split()
+    {% endif %}
+    {% for command in commands[:5] %}
+    assert {{ command | tojson }} in words
+    {% endfor %}
     {% endfor %}
