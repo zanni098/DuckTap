@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import glob
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -96,7 +97,7 @@ def publish(
     pypi:
         Build and upload to PyPI.
     dry_run:
-        Print what would be done without running external commands.
+        Record the planned commands without running any of them.
     private:
         Create a private GitHub repo instead of public.
     skip_shipcheck:
@@ -105,6 +106,10 @@ def publish(
         Override for subprocess injection (testing).
     """
     runner = run or _default_run
+    if dry_run:
+        # Record every planned command, execute none of them.
+        def runner(cmd: list[str], cwd: str | None = None) -> tuple[int, str, str]:
+            return 0, "dry-run: not executed", ""
     steps: list[StepResult] = []
     cli_dir = Path(out_dir) / f"{name}-dt-cli"
 
@@ -220,9 +225,13 @@ def publish(
             )
 
         # upload
-        upload_cmd = ["twine", "upload", "dist/*"]
-        if dry_run:
-            upload_cmd.append("--dry-run")
+        # Expand the glob here: cmd lists are not run through a shell.
+        dist_files = sorted(glob.glob(str(cli_dir / "dist" / "*")))
+        if not dist_files and not dry_run:
+            return PublishResult(
+                success=False, steps=steps, message="Build produced no files in dist/."
+            )
+        upload_cmd = ["twine", "upload", *(dist_files or ["dist/*"])]
         steps.append(_step("twine_upload", upload_cmd, str(cli_dir), runner))
         if not steps[-1].ok:
             return PublishResult(
