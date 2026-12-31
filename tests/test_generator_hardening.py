@@ -208,6 +208,28 @@ def test_generated_cli_help_runs(tricky_out: Path):
     assert "--watch" in proc.stdout
 
 
+def test_generated_smoke_tests_follow_command_groups(tmp_path: Path):
+    spec_file = tmp_path / "mixed.yaml"
+    spec_file.write_text("""
+openapi: 3.0.0
+info: {title: Mixed API, version: "1.0.0"}
+paths:
+  /pets:
+    get: {operationId: listPets, tags: [Pet Care, animals]}
+    post: {operationId: addPet, tags: [Pet Care]}
+  /orders:
+    get: {operationId: listOrders, tags: [store]}
+  /status:
+    get: {operationId: getStatus}
+""", encoding="utf-8")
+    press(str(spec_file), str(tmp_path), name="mixed", targets=["python-cli"])
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "tests/test_smoke.py"],
+        cwd=tmp_path / "mixed-dt-cli", capture_output=True, text=True, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 def test_watch_flag_is_actually_wired_up(tricky_out: Path, monkeypatch):
     """`--watch` was parsed and stored, but nothing ever read it."""
     monkeypatch.syspath_prepend(str(tricky_out / "tricky-dt-cli"))
